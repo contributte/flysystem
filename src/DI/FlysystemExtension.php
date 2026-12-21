@@ -6,7 +6,6 @@ use Contributte\DI\Helper\ExtensionDefinitionsHelper;
 use League\Flysystem\Filesystem;
 use League\Flysystem\MountManager;
 use Nette\DI\CompilerExtension;
-use Nette\DI\Definitions\Definition;
 use Nette\DI\Definitions\Statement;
 use Nette\Schema\Expect;
 use Nette\Schema\Schema;
@@ -54,8 +53,8 @@ class FlysystemExtension extends CompilerExtension
 
 			$adapterPrefix = $filesystemPrefix . '.adapter';
 			$adapterDefinition = $definitionHelper->getDefinitionFromConfig($filesystemConfig->adapter, $adapterPrefix);
-			if ($adapterDefinition instanceof Definition) {
-				$adapterDefinition->setAutowired(false);
+			if (is_object($adapterDefinition)) {
+				$builder->getDefinition($adapterPrefix)->setAutowired(false);
 			}
 
 			$filesystemsDefinitions[$filesystemName] = $filesystem = $builder->addDefinition($filesystemPrefix)
