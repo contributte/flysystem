@@ -28,6 +28,8 @@ flysystem:
 				- disable_asserts: true
 ```
 
+Options `plugins`, `filesystem.<name>.plugins` and `mountManager.plugins` are accepted only for backward compatibility and have no effect, plugins are not supported by Flysystem 2 and newer.
+
 Minimal configuration is one filesystem with adapter, nothing more is required ;)
 
 ## Implementation
