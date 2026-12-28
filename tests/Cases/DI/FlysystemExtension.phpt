@@ -9,6 +9,7 @@ namespace Tests\Cases\DI;
 use Contributte\Flysystem\DI\FlysystemExtension;
 use Contributte\Tester\Environment;
 use Contributte\Tester\Toolkit;
+use Contributte\Tester\Utils\ContainerBuilder;
 use League\Flysystem\Filesystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -16,6 +17,7 @@ use League\Flysystem\MountManager;
 use Nette\DI\Compiler;
 use Nette\DI\Container;
 use Nette\DI\ContainerLoader;
+use Nette\DI\Definitions\Statement;
 use ReflectionProperty;
 use Tester\Assert;
 use Tester\FileMock;
@@ -74,4 +76,32 @@ Toolkit::test(function (): void {
 	$filesystem = $filesystemReflectionProperty->getValue($mountManager)['default'];
 	$adapterReflectionProperty = new ReflectionProperty($filesystem, 'adapter');
 	Assert::type(LocalFilesystemAdapter::class, $adapterReflectionProperty->getValue($filesystem));
+});
+
+// Adapters are not autowired, only the existing service is
+Toolkit::test(function (): void {
+	$adapters = [
+		'class' => InMemoryFilesystemAdapter::class,
+		'statement' => new Statement(InMemoryFilesystemAdapter::class),
+		'definition' => ['type' => InMemoryFilesystemAdapter::class],
+		'service' => '@adapter',
+	];
+
+	foreach ($adapters as $form => $adapter) {
+		$container = ContainerBuilder::of()
+			->withCompiler(function (Compiler $compiler) use ($adapter): void {
+				$compiler->addExtension('flysystem', new FlysystemExtension());
+				$compiler->addConfig([
+					'services' => ['adapter' => InMemoryFilesystemAdapter::class],
+					'flysystem' => ['filesystem' => ['default' => ['adapter' => $adapter]]],
+				]);
+			})->build();
+
+		Assert::same($container->getService('adapter'), $container->getByType(InMemoryFilesystemAdapter::class), $form);
+
+		$filesystem = $container->getService('flysystem.filesystem.default');
+		$usedAdapter = (new ReflectionProperty($filesystem, 'adapter'))->getValue($filesystem);
+		Assert::type(InMemoryFilesystemAdapter::class, $usedAdapter, $form);
+		Assert::same($form === 'service', $usedAdapter === $container->getService('adapter'), $form);
+	}
 });
