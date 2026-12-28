@@ -10,7 +10,9 @@ use Contributte\Flysystem\DI\FlysystemExtension;
 use Contributte\Tester\Environment;
 use Contributte\Tester\Toolkit;
 use Contributte\Tester\Utils\ContainerBuilder;
+use Contributte\Tester\Utils\Neonkit;
 use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemOperator;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use League\Flysystem\MountManager;
@@ -18,6 +20,7 @@ use Nette\DI\Compiler;
 use Nette\DI\Container;
 use Nette\DI\ContainerLoader;
 use Nette\DI\Definitions\Statement;
+use Nette\DI\MissingServiceException;
 use ReflectionProperty;
 use Tester\Assert;
 use Tester\FileMock;
@@ -104,4 +107,71 @@ Toolkit::test(function (): void {
 		Assert::type(InMemoryFilesystemAdapter::class, $usedAdapter, $form);
 		Assert::same($form === 'service', $usedAdapter === $container->getService('adapter'), $form);
 	}
+});
+
+// Autowired filesystem takes precedence over mount manager
+Toolkit::test(function (): void {
+	$container = ContainerBuilder::of()
+		->withCompiler(function (Compiler $compiler): void {
+			$compiler->addExtension('flysystem', new FlysystemExtension());
+			$compiler->addConfig(Neonkit::load(<<<'NEON'
+				flysystem:
+					filesystem:
+						default:
+							adapter: League\Flysystem\InMemory\InMemoryFilesystemAdapter
+							autowired: true
+						foo:
+							adapter: League\Flysystem\InMemory\InMemoryFilesystemAdapter
+			NEON));
+		})->build();
+
+	$filesystem = $container->getService('flysystem.filesystem.default');
+	Assert::same($filesystem, $container->getByType(Filesystem::class));
+	Assert::same($filesystem, $container->getByType(FilesystemOperator::class));
+	Assert::type(MountManager::class, $container->getByType(MountManager::class));
+});
+
+// Mount manager is autowired as filesystem operator when there is no autowired filesystem
+Toolkit::test(function (): void {
+	$container = ContainerBuilder::of()
+		->withCompiler(function (Compiler $compiler): void {
+			$compiler->addExtension('flysystem', new FlysystemExtension());
+			$compiler->addConfig(Neonkit::load(<<<'NEON'
+				flysystem:
+					filesystem:
+						default:
+							adapter: League\Flysystem\InMemory\InMemoryFilesystemAdapter
+			NEON));
+		})->build();
+
+	Assert::same($container->getByType(MountManager::class), $container->getByType(FilesystemOperator::class));
+	Assert::null($container->getByType(Filesystem::class, false));
+});
+
+// Multiple autowired filesystems are ambiguous, mount manager is not used instead of them
+Toolkit::test(function (): void {
+	$container = ContainerBuilder::of()
+		->withCompiler(function (Compiler $compiler): void {
+			$compiler->addExtension('flysystem', new FlysystemExtension());
+			$compiler->addConfig(Neonkit::load(<<<'NEON'
+				flysystem:
+					filesystem:
+						default:
+							adapter: League\Flysystem\InMemory\InMemoryFilesystemAdapter
+							autowired: true
+						foo:
+							adapter: League\Flysystem\InMemory\InMemoryFilesystemAdapter
+							autowired: true
+			NEON));
+		})->build();
+
+	foreach ([Filesystem::class, FilesystemOperator::class] as $type) {
+		Assert::exception(
+			fn () => $container->getByType($type),
+			MissingServiceException::class,
+			sprintf('Multiple services of type %s found: flysystem.filesystem.default, flysystem.filesystem.foo.', $type)
+		);
+	}
+
+	Assert::type(MountManager::class, $container->getByType(MountManager::class));
 });

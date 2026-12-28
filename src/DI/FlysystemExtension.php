@@ -74,9 +74,14 @@ class FlysystemExtension extends CompilerExtension
 
 		// Register mount manager
 		$mountManagerPrefix = $this->prefix('mountManager');
-		$builder->addDefinition($mountManagerPrefix)
+		$mountManager = $builder->addDefinition($mountManagerPrefix)
 			->setType(MountManager::class)
 			->setArguments([$filesystemsDefinitions]);
+
+		// Autowired filesystem takes precedence, mount manager implements the same interfaces
+		if (array_filter($config->filesystem, static fn (stdClass $filesystem): bool => $filesystem->autowired) !== []) {
+			$mountManager->setAutowired(MountManager::class);
+		}
 	}
 
 }
