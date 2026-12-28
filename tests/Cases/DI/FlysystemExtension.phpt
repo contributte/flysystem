@@ -175,3 +175,26 @@ Toolkit::test(function (): void {
 
 	Assert::type(MountManager::class, $container->getByType(MountManager::class));
 });
+
+// Unused plugins options are accepted
+Toolkit::test(function (): void {
+	$container = ContainerBuilder::of()
+		->withCompiler(function (Compiler $compiler): void {
+			$compiler->addExtension('flysystem', new FlysystemExtension());
+			$compiler->addConfig(Neonkit::load(<<<'NEON'
+				flysystem:
+					filesystem:
+						default:
+							adapter: League\Flysystem\InMemory\InMemoryFilesystemAdapter
+							autowired: true
+							plugins: [Unknown\FilesystemPlugin]
+					mountManager:
+						plugins: [Unknown\MountManagerPlugin]
+					plugins: [Unknown\Plugin]
+			NEON));
+		})->build();
+
+	$container->getByType(Filesystem::class)->write('file.txt', 'content');
+
+	Assert::same('content', $container->getByType(MountManager::class)->read('default://file.txt'));
+});
