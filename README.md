@@ -2,7 +2,7 @@
 
 <p align=center>
   <a href="https://github.com/contributte/flysystem/actions"><img src="https://badgen.net/github/checks/contributte/flysystem/master?cache=300"></a>
-  <a href="https://coveralls.io/r/contributte/flysystem"><img src="https://badgen.net/coveralls/c/github/contributte/flysystem?cache=300"></a>
+  <a href="https://codecov.io/gh/contributte/flysystem"><img src="https://badgen.net/codecov/c/github/contributte/flysystem"></a>
   <a href="https://packagist.org/packages/contributte/flysystem"><img src="https://badgen.net/packagist/dm/contributte/flysystem"></a>
   <a href="https://packagist.org/packages/contributte/flysystem"><img src="https://badgen.net/packagist/v/contributte/flysystem"></a>
 </p>
